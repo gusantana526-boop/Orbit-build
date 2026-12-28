@@ -20,6 +20,9 @@ jobs:
       - name: Setup Orbit (pinned VNC package + device art)
         run: python3 Tools/setup.py
 
+      - name: Work around Swift type-check timeout in pinned VNC source
+        run: python3 ci/patch-rfbtransport.py
+
       - name: Build Orbit (unsigned)
         run: |
           set -o pipefail
