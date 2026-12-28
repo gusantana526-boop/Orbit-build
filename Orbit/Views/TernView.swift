@@ -31,43 +31,11 @@ struct SSHWorkspacesView: View {
                             .background(.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 18))
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 6) {
-                            Text("SSH workspaces").font(.title2.bold())
-                            Spacer()
-                            if board.busy != nil {
-                                ProgressView().controlSize(.small).padding(.trailing, 10)
-                            } else {
-                                Button { board.refresh() } label: {
-                                    Image(systemName: "arrow.clockwise").frame(width: 38, height: 38)
-                                }.accessibilityLabel("Refresh workspaces")
-                            }
-                        }.frame(minHeight: 38)
+                        workspacesHeader
                         if status?.hasTmux == true {
-                            HStack(spacing: 12) {
-                                newButton(.shell, "New shell")
-                                newButton(.agent, "Oh My Pi")
-                            }
-                            if running.isEmpty {
-                                Text("Workspaces stay open on this host when you disconnect.")
-                                    .font(.subheadline).foregroundStyle(Color.muted).lineSpacing(3).padding(.vertical, 4)
-                            } else {
-                                ForEach(running) { row($0, live: true) }
-                            }
-                            if !ended.isEmpty {
-                                Text("Unavailable").font(.subheadline.bold()).foregroundStyle(Color.muted).padding(.top, 6)
-                                ForEach(ended) { row($0, live: false) }
-                            }
+                            tmuxWorkspaceList
                         } else if status != nil {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Label("Set up tmux", systemImage: "terminal").font(.headline)
-                                Text("Persistent shells need tmux. You can still use SSH and Screen Sharing.")
-                                    .font(.subheadline).foregroundStyle(Color.muted)
-                                Button("View setup", action: { showSetup = true }).font(.subheadline.bold())
-                                if status?.canOpenDesktop == true && status?.hasOMP == true {
-                                    Button("Start Oh My Pi in Tern on Mac") { nativeAgent = true; newKind = .agent }
-                                }
-                            }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
-                                .orbitPanel(23)
+                            sshSetupHint
                         } else if board.busy != nil {
                             Text("Checking the host…").foregroundStyle(Color.muted)
                         } else {
@@ -75,34 +43,7 @@ struct SSHWorkspacesView: View {
                         }
                     }
                     if let status {
-                        if !status.isLinux {
-                            Button {
-                                if status.hasTern { board.openOnMac() }
-                                else { showSetup = true }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    ConnectionIcon(service: .tern)
-                                    Text(status.hasTern ? "Open Tern on Mac" : "Set up Tern").font(.headline)
-                                    Spacer()
-                                    Image(systemName: "arrow.up.right")
-                                }.padding(16).orbitPanel(20)
-                            }.buttonStyle(OrbitPress()).disabled(board.busy != nil).accessibilityIdentifier("openTern")
-                        }
-                        Button { showSetup = true } label: {
-                            VStack(alignment: .leading, spacing: 14) {
-                                HStack {
-                                    Text("Host setup").font(.headline)
-                                    Spacer()
-                                    Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Color.muted)
-                                }
-                                HStack(spacing: 16) {
-                                    requirement("Tern", status.hasTern)
-                                    requirement("tmux", status.hasTmux)
-                                    requirement("OMP", status.hasOMP)
-                                }
-                            }.padding(18)
-                                .orbitPanel(23)
-                        }.buttonStyle(OrbitPress()).accessibilityIdentifier("ternSetup")
+                        ternButtons(status)
                     }
                     HStack(spacing: 12) {
                         Button { session.switchTo(.desktop) } label: { Label("Screen", systemImage: "display") }
@@ -175,6 +116,81 @@ struct SSHWorkspacesView: View {
                 Button("Use \(route.rawValue)") { session.start(only: route) }
             }
         }.tint(.action)
+    }
+
+    @ViewBuilder private var workspacesHeader: some View {
+        HStack(spacing: 6) {
+            Text("SSH workspaces").font(.title2.bold())
+            Spacer()
+            if board.busy != nil {
+                ProgressView().controlSize(.small).padding(.trailing, 10)
+            } else {
+                Button { board.refresh() } label: {
+                    Image(systemName: "arrow.clockwise").frame(width: 38, height: 38)
+                }.accessibilityLabel("Refresh workspaces")
+            }
+        }.frame(minHeight: 38)
+    }
+
+    @ViewBuilder private var tmuxWorkspaceList: some View {
+        HStack(spacing: 12) {
+            newButton(.shell, "New shell")
+            newButton(.agent, "Oh My Pi")
+        }
+        if running.isEmpty {
+            Text("Workspaces stay open on this host when you disconnect.")
+                .font(.subheadline).foregroundStyle(Color.muted).lineSpacing(3).padding(.vertical, 4)
+        } else {
+            ForEach(running) { row($0, live: true) }
+        }
+        if !ended.isEmpty {
+            Text("Unavailable").font(.subheadline.bold()).foregroundStyle(Color.muted).padding(.top, 6)
+            ForEach(ended) { row($0, live: false) }
+        }
+    }
+
+    @ViewBuilder private var sshSetupHint: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Set up tmux", systemImage: "terminal").font(.headline)
+            Text("Persistent shells need tmux. You can still use SSH and Screen Sharing.")
+                .font(.subheadline).foregroundStyle(Color.muted)
+            Button("View setup", action: { showSetup = true }).font(.subheadline.bold())
+            if status?.canOpenDesktop == true && status?.hasOMP == true {
+                Button("Start Oh My Pi in Tern on Mac") { nativeAgent = true; newKind = .agent }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+            .orbitPanel(23)
+    }
+
+    @ViewBuilder private func ternButtons(_ status: WorkspaceInventory) -> some View {
+        if !status.isLinux {
+            Button {
+                if status.hasTern { board.openOnMac() }
+                else { showSetup = true }
+            } label: {
+                HStack(spacing: 12) {
+                    ConnectionIcon(service: .tern)
+                    Text(status.hasTern ? "Open Tern on Mac" : "Set up Tern").font(.headline)
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                }.padding(16).orbitPanel(20)
+            }.buttonStyle(OrbitPress()).disabled(board.busy != nil).accessibilityIdentifier("openTern")
+        }
+        Button { showSetup = true } label: {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Host setup").font(.headline)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(Color.muted)
+                }
+                HStack(spacing: 16) {
+                    requirement("Tern", status.hasTern)
+                    requirement("tmux", status.hasTmux)
+                    requirement("OMP", status.hasOMP)
+                }
+            }.padding(18)
+                .orbitPanel(23)
+        }.buttonStyle(OrbitPress()).accessibilityIdentifier("ternSetup")
     }
 
     private func requirement(_ title: String, _ found: Bool) -> some View {
