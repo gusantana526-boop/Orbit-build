@@ -2,8 +2,6 @@ name: Build unsigned IPA
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
   build:
@@ -29,7 +27,6 @@ jobs:
             -project Orbit.xcodeproj \
             -scheme Orbit \
             -configuration Release \
-            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
