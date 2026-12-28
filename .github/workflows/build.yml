@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -16,6 +16,12 @@ jobs:
           xcodebuild -version
           sw_vers
           python3 --version
+
+      - name: Cache SwiftPM checkouts
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: swiftpm-${{ hashFiles('Orbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Setup Orbit (pinned VNC package + device art)
         run: python3 Tools/setup.py
