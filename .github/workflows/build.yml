@@ -1,0 +1,69 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+          python3 --version
+
+      - name: Setup Orbit (pinned VNC package + device art)
+        run: python3 Tools/setup.py
+
+      - name: Build Orbit (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Orbit.xcodeproj \
+            -scheme Orbit \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -type d | head -1)
+          if [ -z "$APP" ]; then echo "no .app found"; ls -R build/Build/Products | head -50; exit 1; fi
+          echo "APP=$APP"
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Orbit.ipa Payload
+          rm -rf Payload
+          ls -lh Orbit.ipa
+          mkdir -p Payload && unzip -q -o Orbit.ipa -d . 
+          plutil -p "Payload/$(basename "$APP")/Info.plist" | head -60
+          ls -lh "Payload/$(basename "$APP")"
+          rm -rf Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Orbit-ipa
+          path: Orbit.ipa
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 14
